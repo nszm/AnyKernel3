@@ -99,6 +99,11 @@ on:
         required: false
         type: boolean
         default: false
+      only_sub_level:
+        description: "仅构建指定子版本（留空=全部；填 38 表示只编 6.12.38）"
+        required: false
+        type: string
+        default: ""
   workflow_call:
     inputs:
       kernelsu_variant:
@@ -181,12 +186,19 @@ on:
         type: string
         default: ""
 
+      only_sub_level:
+        description: "仅构建指定子版本（留空=全部）"
+        required: false
+        type: string
+        default: ""
+
 jobs:
   build-kernels-a16-6-12:
     name: "6.12.${{ matrix.display_sub || matrix.sub_level }}-${{ matrix.os_patch_level }}"
     needs: get-ksu-manager
     # 管理器作业被跳过（called_from_main）或失败时不阻塞构建；ksuCommit 为空时回退传入值或 main HEAD
-    if: ${{ !cancelled() }}
+    # only_sub_level 非空时仅构建对应子版本（6.12.<only_sub_level>），留空则构建全部
+    if: ${{ !cancelled() && (inputs.only_sub_level == '' || matrix.sub_level == inputs.only_sub_level) }}
     strategy:
       fail-fast: false
       matrix:
