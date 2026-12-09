@@ -164,9 +164,6 @@ jobs:
           elif [ "${{ inputs.kernelsu_variant }}" == "FinaSU" ]; then
             # FinaSU 内核 Kbuild 与管理器 build.gradle.kts 均以 30000 + git 提交数计算版本
             KSU_VERSION=$((30000 + KSU_GIT_VERSION))
-          elif [ "${{ inputs.kernelsu_variant }}" == "KuaiMaoSU" ]; then
-            # KuaiMaoSU 内核 Kbuild 以 30000 + git 提交数 + 700 计算 KSU_VERSION
-            KSU_VERSION=$((30700 + KSU_GIT_VERSION))
           else
             KSU_VERSION=$((30700 + KSU_GIT_VERSION))
           fi
@@ -399,9 +396,8 @@ jobs:
                 REL_COUNT=$(git -C KernelSU rev-list --count "$REL_COMMIT" 2>/dev/null || echo "")
                 if [ -n "$REL_COUNT" ]; then
                   case "$VARIANT" in
-                    BakaSU) REL_KSU_VERSION=$((30700 + REL_COUNT)) ;;
+                    BakaSU|KuaiMaoSU) REL_KSU_VERSION=$((30700 + REL_COUNT)) ;;
                     FinaSU) REL_KSU_VERSION=$((30000 + REL_COUNT)) ;;
-                    KuaiMaoSU) REL_KSU_VERSION=$((30700 + REL_COUNT)) ;;
                   esac
                   if [ "$MANAGER_VERSION" != "$REL_KSU_VERSION" ]; then
                     echo "::warning::Release 管理器版本 $MANAGER_VERSION 与标签提交对应的 KSU 版本 $REL_KSU_VERSION 不一致"
@@ -510,10 +506,6 @@ jobs:
             elif [ "$VARIANT" == "BakaSU" ]; then
               printf '%s' "$artifacts" | jq -r \
                 '.artifacts[] | select(.name == "Manager-release" or .name == "Spoofed-Manager-release") | "\(.name)\t\(.archive_download_url)"'
-            elif [ "$VARIANT" == "KuaiMaoSU" ]; then
-              # KuaiMaoSU build-manager.yml 最终上传的正式分发产物为 Manager-release
-              printf '%s' "$artifacts" | jq -r \
-                '.artifacts[] | select(.name == "Manager-release") | "\(.name)\t\(.archive_download_url)"'
             else
               printf '%s' "$artifacts" | jq -r --arg needle "$KSUM" \
                 '.artifacts[] | select((.name | ascii_downcase) | contains($needle)) | "\(.name)\t\(.archive_download_url)"'
@@ -523,9 +515,8 @@ jobs:
           # 版本号与管理器 versionCode 同源（提交数 + 偏移），用于按版本挑选构建
           ksu_version_of() {
             case "$1" in
-              BakaSU) echo $((30700 + $2)) ;;
+              BakaSU|KuaiMaoSU) echo $((30700 + $2)) ;;
               FinaSU) echo $((30000 + $2)) ;;
-              KuaiMaoSU) echo $((30700 + $2)) ;;
             esac
           }
 
@@ -733,9 +724,8 @@ jobs:
           PIN_COUNT=$(git -C KernelSU rev-list --count "$MANAGER_HEAD_SHA" 2>/dev/null || echo "")
           if [ -n "$PIN_COUNT" ]; then
             case "$VARIANT" in
-              BakaSU) PINNED_KSU_VERSION=$((30700 + PIN_COUNT)) ;;
+              BakaSU|KuaiMaoSU) PINNED_KSU_VERSION=$((30700 + PIN_COUNT)) ;;
               FinaSU) PINNED_KSU_VERSION=$((30000 + PIN_COUNT)) ;;
-              KuaiMaoSU) PINNED_KSU_VERSION=$((30700 + PIN_COUNT)) ;;
               *)      PINNED_KSU_VERSION="" ;;
             esac
             if [ -n "$PINNED_KSU_VERSION" ]; then
