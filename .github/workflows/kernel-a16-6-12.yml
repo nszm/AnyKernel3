@@ -193,35 +193,48 @@ on:
         default: ""
 
 jobs:
+  prepare-matrix:
+    name: "准备构建矩阵"
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.gen.outputs.matrix }}
+    steps:
+      - name: 生成矩阵
+        id: gen
+        env:
+          ONLY: ${{ inputs.only_sub_level }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          entries = [
+              {"sub_level": "23", "os_patch_level": "2025-06"},
+              {"sub_level": "30", "os_patch_level": "2025-07"},
+              {"sub_level": "38", "os_patch_level": "2025-09"},
+              {"sub_level": "58", "os_patch_level": "2025-12"},
+              {"sub_level": "69", "os_patch_level": "2026-03"},
+              {"sub_level": "81", "os_patch_level": "2026-06"},
+              {"sub_level": "92", "os_patch_level": "2026-09"},
+              {"sub_level": "97", "os_patch_level": "2026-12"},
+              {"sub_level": "X", "os_patch_level": "lts", "display_sub": "121"},
+          ]
+          only = (os.environ.get("ONLY") or "").strip()
+          if only:
+              picked = [e for e in entries if e["sub_level"] == only]
+              if not picked:
+                  print("::error::only_sub_level=%s 未匹配到任何子版本" % only)
+                  raise SystemExit(1)
+              entries = picked
+          print("matrix=" + json.dumps({"include": entries}, separators=(",", ":")))
+          PY
+
   build-kernels-a16-6-12:
     name: "6.12.${{ matrix.display_sub || matrix.sub_level }}-${{ matrix.os_patch_level }}"
-    needs: get-ksu-manager
+    needs: [get-ksu-manager, prepare-matrix]
     # 管理器作业被跳过（called_from_main）或失败时不阻塞构建；ksuCommit 为空时回退传入值或 main HEAD
-    # only_sub_level 非空时仅构建对应子版本（6.12.<only_sub_level>），留空则构建全部
-    if: ${{ !cancelled() && (inputs.only_sub_level == '' || matrix.sub_level == inputs.only_sub_level) }}
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - sub_level: "23"
-            os_patch_level: "2025-06"
-          - sub_level: "30"
-            os_patch_level: "2025-07"
-          - sub_level: "38"
-            os_patch_level: "2025-09"
-          - sub_level: "58"
-            os_patch_level: "2025-12"
-          - sub_level: "69"
-            os_patch_level: "2026-03"
-          - sub_level: "81"
-            os_patch_level: "2026-06"
-          - sub_level: "92"
-            os_patch_level: "2026-09"
-          - sub_level: "97"
-            os_patch_level: "2026-12"
-          - sub_level: "X"
-            os_patch_level: "lts"
-            display_sub: "121"
+      matrix: ${{ fromJSON(needs.prepare-matrix.outputs.matrix) }}
     uses: ./.github/workflows/build.yml
     secrets: inherit
     with:
